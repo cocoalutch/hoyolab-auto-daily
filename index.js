@@ -7,6 +7,7 @@ const cookies = process.env.COOKIE.split('\n').map(s => s.trim())
 const games = process.env.GAMES.split('\n').map(s => s.trim())
 const discordWebhook = process.env.DISCORD_WEBHOOK
 const discordUser = process.env.DISCORD_USER
+const discordErrorOnly = process.env.DISCORD_ERROR_ONLY?.trim().toLowerCase() === 'true'
 const telegramToken = process.env.TELEGRAM_TOKEN
 const telegramChat = process.env.TELEGRAM_CHAT_ID
 // Locale sent to the check-in API, which decides the language of the reward
@@ -174,11 +175,20 @@ async function discordWebhookSend() {
     log('error', 'DISCORD_WEBHOOK is not a Discord webhook URL. Must start with `https://discord.com/api/webhooks/`')
     return
   }
+  const notifyMessages = discordErrorOnly
+    ? messages.filter(msg => msg.type === 'error')
+    : messages
+
+  if (!notifyMessages.length) {
+    console.log('No errors occurred, skipping Discord webhook notification.')
+    return
+  }
+
   let discordMsg = ""
   if (discordUser) {
       discordMsg = `<@${discordUser}>\n`
   }
-  discordMsg += messages.map(msg => `${icon[msg.type] ?? ''} ${msg.string}`).join('\n')
+  discordMsg += notifyMessages.map(msg => `${icon[msg.type] ?? ''} ${msg.string}`).join('\n')
 
   const res = await fetch(discordWebhook, {
     method: 'POST',
